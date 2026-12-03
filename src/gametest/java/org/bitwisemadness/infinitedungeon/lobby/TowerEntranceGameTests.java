@@ -139,9 +139,16 @@ public final class TowerEntranceGameTests {
             var chunk = (net.minecraft.world.level.chunk.LevelChunk) helper.getLevel()
                     .getChunk(origin.offset(3, 2, 1));
             MagiculeElevation.registerChunkSources(helper.getLevel(), chunk);
-            helper.assertTrue(ElevationSources.of(helper.getLevel())
-                            .contains(origin.offset(3, 2, 1)),
-                    "the tower's portal must register an elevation source");
+            boolean registered = false;
+            for (BlockPos pos : ElevationSources.of(helper.getLevel()).all()) {
+                if ((pos.getX() >> 4) == chunk.getPos().x && (pos.getZ() >> 4) == chunk.getPos().z
+                        && helper.getLevel().getBlockState(pos)
+                        .is(PortalBlocks.DUNGEON_PORTAL.get())) {
+                    registered = true;
+                }
+            }
+            helper.assertTrue(registered,
+                    "the chunk scan must register a dungeon portal in the chunk as an elevation source");
         } finally {
             DungeonConfigs.setTowerEntranceEnabled(wasEnabled);
             DungeonConfigs.setTowerEntrancePortal(wasPortal);

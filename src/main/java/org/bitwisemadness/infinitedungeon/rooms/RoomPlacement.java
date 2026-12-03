@@ -39,4 +39,37 @@ public final class RoomPlacement {
     public static BlockPos centredOrigin(int centreX, int floorY, int centreZ, RoomLayout layout) {
         return new BlockPos(centreX - layout.width() / 2, floorY, centreZ - layout.depth() / 2);
     }
+
+    /**
+     * The side a room's doorway faces (0 north, 1 east, 2 south, 3 west), or
+     * {@code -1} when no perimeter opening is found: the mid cell of a side at
+     * {@code y == 1} is absent for the doorway, present for a wall. The venue
+     * aligns its own doorway to this so the room is reachable.
+     */
+    public static int doorSide(RoomLayout layout) {
+        int midX = layout.width() / 2;
+        int midZ = layout.depth() / 2;
+        if (!present(layout, midX, 1, 0)) {
+            return 0;
+        }
+        if (!present(layout, layout.width() - 1, 1, midZ)) {
+            return 1;
+        }
+        if (!present(layout, midX, 1, layout.depth() - 1)) {
+            return 2;
+        }
+        if (!present(layout, 0, 1, midZ)) {
+            return 3;
+        }
+        return -1;
+    }
+
+    private static boolean present(RoomLayout layout, int x, int y, int z) {
+        for (RoomLayout.Block block : layout.blocks()) {
+            if (block.x() == x && block.y() == y && block.z() == z) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

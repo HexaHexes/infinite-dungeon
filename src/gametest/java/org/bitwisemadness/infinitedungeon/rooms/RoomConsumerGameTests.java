@@ -1,0 +1,65 @@
+package org.bitwisemadness.infinitedungeon.rooms;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.bitwisemadness.infinitedungeon.InfiniteDungeon;
+
+/**
+ * The game-side room consumer: the ahead-of-time room resource (in the
+ * serving stack's JSON shape) loads, fits a room envelope, and places its
+ * blocks into the world. The live HTTP fetch is the follow-up; the format is
+ * shared, so a fetched room drops in unchanged.
+ */
+@GameTestHolder(InfiniteDungeon.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class RoomConsumerGameTests {
+
+    private RoomConsumerGameTests() {
+    }
+
+    /** The committed room resource parses to the expected layout. */
+    @GameTest(template = "empty")
+    public static void room_resource_parses_and_fits_the_hall(GameTestHelper helper) {
+        var room = RoomSource.load(helper.getLevel(), RoomSource.FALLBACK_HALL);
+        helper.assertTrue(room.isPresent(), "the committed fallback room must load");
+        RoomLayout layout = room.get();
+        helper.assertTrue(layout.width() == 7 && layout.height() == 5 && layout.depth() == 7,
+                "the room must be the fixed 7x5x7, got "
+                        + layout.width() + "x" + layout.height() + "x" + layout.depth());
+        helper.assertTrue(!layout.blocks().isEmpty(), "the room must carry its blocks");
+        helper.assertTrue(RoomPlacement.fits(layout, 9, 20, 9),
+                "the room must fit the 9x9 hall envelope");
+        helper.succeed();
+    }
+
+    /** The room's blocks place at their local cells from the origin. */
+    @GameTest(template = "empty")
+    public static void room_places_its_blocks(GameTestHelper helper) {
+        RoomLayout layout = RoomSource.load(helper.getLevel(), RoomSource.FALLBACK_HALL).orElseThrow();
+        BlockPos origin = helper.absolutePos(new BlockPos(0, 3, 0));
+        RoomPlacement.place(helper.getLevel(), origin, layout);
+        helper.assertTrue(helper.getLevel().getBlockState(origin).is(Blocks.STONE_BRICKS),
+                "the floor corner must be placed");
+        helper.assertTrue(helper.getLevel().getBlockState(origin.offset(3, 1, 3))
+                        .is(Blocks.CHISELED_STONE_BRICKS),
+                "the decorated centre must be placed");
+        helper.assertTrue(helper.getLevel().getBlockState(origin.offset(3, 4, 3)).is(Blocks.STONE_BRICKS),
+                "the ceiling must be placed");
+        helper.succeed();
+    }
+
+    /** An absent resource yields no room - the caller keeps its own shell. */
+    @GameTest(template = "empty")
+    public static void missing_room_resource_is_empty(GameTestHelper helper) {
+        helper.assertTrue(RoomSource.load(helper.getLevel(),
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                                InfiniteDungeon.MOD_ID, "rooms/does_not_exist.json"))
+                .isEmpty(),
+                "a missing room resource must yield no room");
+        helper.succeed();
+    }
+}

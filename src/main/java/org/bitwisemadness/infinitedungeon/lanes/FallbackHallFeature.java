@@ -14,6 +14,9 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.bitwisemadness.infinitedungeon.InfiniteDungeon;
+import org.bitwisemadness.infinitedungeon.rooms.RoomLayout;
+import org.bitwisemadness.infinitedungeon.rooms.RoomPlacement;
+import org.bitwisemadness.infinitedungeon.rooms.RoomSource;
 
 /**
  * The fallback hall: an anti-dead-end guard for lane cells whose Dungeon
@@ -114,18 +117,30 @@ public final class FallbackHallFeature extends Feature<NoneFeatureConfiguration>
             }
         }
 
-        build(level, candidate, level.getSeed(), minBuild + GROUND_ABOVE_BOTTOM - DUNGEON_EMBED_DEPTH, ground);
+        int floorY = minBuild + GROUND_ABOVE_BOTTOM - DUNGEON_EMBED_DEPTH;
+        int interior = 2 * HALF_SIZE - 1;
+        RoomLayout room = RoomSource.load(level, RoomSource.FALLBACK_HALL).orElse(null);
+        if (room != null && RoomPlacement.fits(room, interior, ground - 1 - floorY, interior)) {
+            // The served room fills the shell's interior; the shell's doorway
+            // aligns to the room's own door so the player can reach it.
+            int doorSide = RoomPlacement.doorSide(room);
+            buildShell(level, candidate, floorY, ground,
+                    doorSide >= 0 ? doorSide : seededSide(level.getSeed(), candidate));
+            RoomPlacement.place(level,
+                    RoomPlacement.centredOrigin(candidate.getMiddleBlockX(), floorY,
+                            candidate.getMiddleBlockZ(), room),
+                    room);
+            return true;
+        }
+        buildShell(level, candidate, floorY, ground, seededSide(level.getSeed(), candidate));
         return true;
     }
 
-    /** The room: full floor and ceiling, perimeter walls, one seeded doorway. */
-    private static void build(WorldGenLevel level, ChunkPos cell, long seed, int floorY, int ground) {
+    /** The shell: full floor and ceiling, perimeter walls, one doorway. */
+    private static void buildShell(WorldGenLevel level, ChunkPos cell, int floorY, int ground, int side) {
         BlockState stone = Blocks.STONE_BRICKS.defaultBlockState();
         int centerX = cell.getMiddleBlockX();
         int centerZ = cell.getMiddleBlockZ();
-        // Seeded but stable across JVMs: plain long mixing, no library hash.
-        long mixed = seed + cell.x * 0x9E3779B97F4A7C15L + cell.z * 0xC2B2AE3D27D4EB4FL;
-        int side = (int) Math.floorMod(mixed, 4L); // 0 north, 1 east, 2 south, 3 west
 
         for (int dx = -HALF_SIZE; dx <= HALF_SIZE; dx++) {
             for (int dz = -HALF_SIZE; dz <= HALF_SIZE; dz++) {
@@ -140,12 +155,18 @@ public final class FallbackHallFeature extends Feature<NoneFeatureConfiguration>
                 boolean doorway = isDoorwayCell(dx, dz, side);
                 for (int y = floorY + 1; y <= ground - 2; y++) {
                     if (doorway && y <= floorY + 3) {
-                        continue; // the seeded side stays open
+                        continue; // the seated side stays open
                     }
                     level.setBlock(new BlockPos(x, y, z), stone, 2);
                 }
             }
         }
+    }
+
+    /** The seeded doorway side, stable across JVMs: plain long mixing, no library hash. */
+    private static int seededSide(long seed, ChunkPos cell) {
+        long mixed = seed + cell.x * 0x9E3779B97F4A7C15L + cell.z * 0xC2B2AE3D27D4EB4FL;
+        return (int) Math.floorMod(mixed, 4L); // 0 north, 1 east, 2 south, 3 west
     }
 
     private static boolean isDoorwayCell(int dx, int dz, int side) {

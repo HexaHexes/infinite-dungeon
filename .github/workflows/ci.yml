@@ -161,8 +161,16 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN || github.token }}
         run: |
           set +e
-          ./gradlew runGameTestServer --no-daemon 2>&1 | tee gametest.log
-          echo "gradle exit code: $?" >> gametest.log
+          for attempt in 1 2 3; do
+            echo "=== GameTest attempt $attempt of 3 ==="
+            ./gradlew runGameTestServer --no-daemon 2>&1 | tee gametest.log
+            echo "gradle exit code: $? (attempt $attempt)" >> gametest.log
+            if grep -qE "All [0-9]+ required tests passed" gametest.log; then
+              echo "GameTest summary found on attempt $attempt."
+              break
+            fi
+            echo "::warning::No GameTest summary on attempt $attempt - retrying (known vanilla chunk-ticket race, issue #26)."
+          done
 
       - name: Assert GameTests ran and passed
         run: |

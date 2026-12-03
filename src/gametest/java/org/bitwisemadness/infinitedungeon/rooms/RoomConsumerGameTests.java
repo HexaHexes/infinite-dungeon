@@ -62,4 +62,33 @@ public final class RoomConsumerGameTests {
                 "a missing room resource must yield no room");
         helper.succeed();
     }
+
+    /** The served room fits the hall interior and its doorway is detected. */
+    @GameTest(template = "empty")
+    public static void served_room_fits_the_hall_and_detects_its_door(GameTestHelper helper) {
+        RoomLayout room = RoomSource.load(helper.getLevel(), RoomSource.FALLBACK_HALL).orElseThrow();
+        helper.assertTrue(RoomPlacement.fits(room, 7, 20, 7),
+                "the 7x5x7 room must fit the 7x7 hall interior");
+        helper.assertTrue(RoomPlacement.doorSide(room) == 2,
+                "the sample room's south doorway must be detected, got " + RoomPlacement.doorSide(room));
+        helper.succeed();
+    }
+
+    /** The room centres in the hall envelope and lands on the floor. */
+    @GameTest(template = "empty")
+    public static void room_centres_in_the_hall_and_places_on_the_floor(GameTestHelper helper) {
+        RoomLayout room = RoomSource.load(helper.getLevel(), RoomSource.FALLBACK_HALL).orElseThrow();
+        BlockPos centre = helper.absolutePos(new BlockPos(4, 1, 4));
+        BlockPos origin = RoomPlacement.centredOrigin(centre.getX(), centre.getY(), centre.getZ(), room);
+        helper.assertTrue(origin.getX() == centre.getX() - room.width() / 2
+                        && origin.getZ() == centre.getZ() - room.depth() / 2,
+                "the origin must offset the room by half its size around the centre");
+        RoomPlacement.place(helper.getLevel(), origin, room);
+        helper.assertTrue(helper.getLevel().getBlockState(origin).is(Blocks.STONE_BRICKS),
+                "the room floor must place at the centred origin");
+        helper.assertTrue(helper.getLevel().getBlockState(origin.offset(3, 1, 3))
+                        .is(Blocks.CHISELED_STONE_BRICKS),
+                "the decorated centre must place inside the hall");
+        helper.succeed();
+    }
 }

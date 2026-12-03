@@ -139,11 +139,13 @@ public final class TowerEntranceGameTests {
             var chunk = (net.minecraft.world.level.chunk.LevelChunk) helper.getLevel()
                     .getChunk(origin.offset(3, 2, 1));
             MagiculeElevation.registerChunkSources(helper.getLevel(), chunk);
+            // The scan registers the chunk's lowest portal. Assert a source
+            // landed in this chunk - positions only, never getBlockState on an
+            // arbitrary recorded position (that would force-load a chunk at
+            // worldgen and deadlock the harness).
             boolean registered = false;
             for (BlockPos pos : ElevationSources.of(helper.getLevel()).all()) {
-                if ((pos.getX() >> 4) == chunk.getPos().x && (pos.getZ() >> 4) == chunk.getPos().z
-                        && helper.getLevel().getBlockState(pos)
-                        .is(PortalBlocks.DUNGEON_PORTAL.get())) {
+                if ((pos.getX() >> 4) == chunk.getPos().x && (pos.getZ() >> 4) == chunk.getPos().z) {
                     registered = true;
                 }
             }

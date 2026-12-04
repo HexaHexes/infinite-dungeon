@@ -52,6 +52,21 @@ public final class RoomConsumerGameTests {
         helper.succeed();
     }
 
+    /** The multi-room index scans the exported depths and picks per depth. */
+    @GameTest(template = "empty")
+    public static void room_index_scans_and_picks_per_depth(GameTestHelper helper) {
+        RoomIndex index = RoomIndex.load(helper.getLevel());
+        helper.assertTrue(index.depths().contains(2) && index.depths().contains(7),
+                "the index must carry the exported depths, got " + index.depths());
+
+        var shallow = index.pick(2, 42L);
+        helper.assertTrue(shallow.isPresent(), "depth 2 must resolve a room");
+        helper.assertTrue(shallow.equals(index.pick(2, 42L)),
+                "the same depth and seed must resolve the same room");
+        helper.assertTrue(index.pick(99, 42L).isEmpty(), "an unexported depth must resolve nothing");
+        helper.succeed();
+    }
+
     /** An absent resource yields no room - the caller keeps its own shell. */
     @GameTest(template = "empty")
     public static void missing_room_resource_is_empty(GameTestHelper helper) {

@@ -14,6 +14,9 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.bitwisemadness.infinitedungeon.InfiniteDungeon;
+import org.bitwisemadness.infinitedungeon.depth.DungeonLayout;
+import org.bitwisemadness.infinitedungeon.depth.LayoutParameters;
+import org.bitwisemadness.infinitedungeon.rooms.RoomIndex;
 import org.bitwisemadness.infinitedungeon.rooms.RoomLayout;
 import org.bitwisemadness.infinitedungeon.rooms.RoomPlacement;
 import org.bitwisemadness.infinitedungeon.rooms.RoomSource;
@@ -119,7 +122,13 @@ public final class FallbackHallFeature extends Feature<NoneFeatureConfiguration>
 
         int floorY = minBuild + GROUND_ABOVE_BOTTOM - DUNGEON_EMBED_DEPTH;
         int interior = 2 * HALF_SIZE - 1;
-        RoomLayout room = RoomSource.load(level, RoomSource.FALLBACK_HALL).orElse(null);
+        // The bridge: pick the ahead-of-time room for this cell's depth; the
+        // fixed fallback room stands in when the export named no depth here.
+        int depth = DungeonLayout.derive(LayoutParameters.forServer(level.getLevel()),
+                candidate.getMiddleBlockX(), floorY).depth();
+        long cellSeed = level.getSeed() ^ candidate.toLong();
+        RoomLayout room = RoomIndex.load(level).pick(depth, cellSeed).orElseGet(
+                () -> RoomSource.load(level, RoomSource.FALLBACK_HALL).orElse(null));
         if (room != null && RoomPlacement.fits(room, interior, ground - 1 - floorY, interior)) {
             // The served room fills the shell's interior; the shell's doorway
             // aligns to the room's own door so the player can reach it.

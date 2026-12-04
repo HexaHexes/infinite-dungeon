@@ -1,5 +1,8 @@
 package org.bitwisemadness.infinitedungeon.rooms;
 
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -64,6 +67,37 @@ public final class RoomConsumerGameTests {
         helper.assertTrue(shallow.equals(index.pick(2, 42L)),
                 "the same depth and seed must resolve the same room");
         helper.assertTrue(index.pick(99, 42L).isEmpty(), "an unexported depth must resolve nothing");
+        helper.succeed();
+    }
+
+    /** The live client fetches a room from the serving and places it. */
+    @GameTest(template = "empty")
+    public static void room_client_fetches_a_live_room(GameTestHelper helper) throws Exception {
+        String layout = "{\"width\":7,\"height\":5,\"depth\":7,\"blocks\":["
+                + "{\"x\":0,\"y\":0,\"z\":0,\"block\":\"minecraft:stone_bricks\"},"
+                + "{\"x\":3,\"y\":1,\"z\":3,\"block\":\"minecraft:chiseled_stone_bricks\"}]}";
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/rooms/generate", exchange -> {
+            byte[] body = ("{\"id\":\"x\",\"kind\":\"dungeon-chamber\",\"producer\":\"algorithm\","
+                    + "\"layout\":" + layout + "}").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+            var room = RoomClient.fetch(baseUrl, "dungeon-chamber", "stone", 2);
+            helper.assertTrue(room.isPresent(), "the client must fetch the served room");
+            helper.assertTrue(room.get().width() == 7, "the fetched layout must parse");
+            BlockPos origin = helper.absolutePos(new BlockPos(0, 2, 0));
+            RoomPlacement.place(helper.getLevel(), origin, room.get());
+            helper.assertTrue(helper.getLevel().getBlockState(origin).is(Blocks.STONE_BRICKS),
+                    "the fetched room's floor must place");
+        } finally {
+            server.stop(0);
+        }
         helper.succeed();
     }
 

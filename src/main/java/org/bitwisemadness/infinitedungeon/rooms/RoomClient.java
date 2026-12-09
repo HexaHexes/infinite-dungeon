@@ -37,6 +37,16 @@ public final class RoomClient {
 
     /** Fetches the room for the request from the serving at {@code baseUrl}. */
     public static Optional<RoomLayout> fetch(String baseUrl, String kind, String theme, int depth) {
+        return fetch(baseUrl, kind, theme, depth, 0, 0, 0);
+    }
+
+    /**
+     * Fetches the room, asking the serving to keep it within the venue bounds so
+     * the live room fits the slot it is placed in (the serving enforces the
+     * limits, not just the prompt).
+     */
+    public static Optional<RoomLayout> fetch(String baseUrl, String kind, String theme, int depth,
+                                             int maxWidth, int maxHeight, int maxDepth) {
         if (baseUrl == null || baseUrl.isBlank()) {
             return Optional.empty();
         }
@@ -44,6 +54,15 @@ public final class RoomClient {
         body.addProperty("kind", kind);
         body.addProperty("theme", theme);
         body.addProperty("depth", depth);
+        if (maxWidth > 0) {
+            body.addProperty("maxWidth", maxWidth);
+        }
+        if (maxHeight > 0) {
+            body.addProperty("maxHeight", maxHeight);
+        }
+        if (maxDepth > 0) {
+            body.addProperty("maxDepth", maxDepth);
+        }
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(stripTrailingSlash(baseUrl) + "/v1/rooms/generate"))
                 .header("Content-Type", "application/json")

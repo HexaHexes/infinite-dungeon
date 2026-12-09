@@ -76,9 +76,9 @@ public final class RoomConsumerGameTests {
     /** The live client fetches a room from the serving and places it. */
     @GameTest(template = "empty")
     public static void room_client_fetches_a_live_room(GameTestHelper helper) throws Exception {
-        String layout = "{\"width\":7,\"height\":5,\"depth\":7,\"blocks\":["
-                + "{\"x\":0,\"y\":0,\"z\":0,\"block\":\"minecraft:stone_bricks\"},"
-                + "{\"x\":3,\"y\":1,\"z\":3,\"block\":\"minecraft:chiseled_stone_bricks\"}]}";
+        String layout = "{\"w\":7,\"h\":5,\"d\":7,"
+                + "\"palette\":[\"minecraft:stone_bricks\",\"minecraft:chiseled_stone_bricks\"],"
+                + "\"blocks\":[[0,0,0,0],[3,1,3,1]]}";
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/rooms/generate", exchange -> {
             byte[] body = ("{\"id\":\"x\",\"kind\":\"dungeon-chamber\",\"producer\":\"algorithm\","
@@ -119,8 +119,9 @@ public final class RoomConsumerGameTests {
     @GameTest(template = "empty")
     public static void room_service_fetches_live_then_degrades(GameTestHelper helper) throws Exception {
         String wasUrl = org.bitwisemadness.infinitedungeon.config.DungeonConfigs.roomServiceUrl();
-        String layout = "{\"width\":7,\"height\":5,\"depth\":7,\"blocks\":["
-                + "{\"x\":0,\"y\":0,\"z\":0,\"block\":\"minecraft:stone_bricks\"}]}";
+        String layout = "{\"w\":7,\"h\":5,\"d\":7,"
+                + "\"palette\":[\"minecraft:stone_bricks\"],"
+                + "\"blocks\":[[0,0,0,0]]}";
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/rooms/generate", exchange -> {
             byte[] body = ("{\"layout\":" + layout + "}").getBytes(StandardCharsets.UTF_8);

@@ -43,6 +43,7 @@ public final class DungeonConfigs {
     private static final ModConfigSpec.BooleanValue PORTAL_ALLOW_CONSTRUCTION;
     private static final ModConfigSpec.BooleanValue TOWER_ENTRANCE_ENABLED;
     private static final ModConfigSpec.BooleanValue TOWER_ENTRANCE_PORTAL;
+    private static final ModConfigSpec.ConfigValue<String> ROOM_SERVICE_URL;
     private static final ModConfigSpec.ConfigValue<List<? extends String>> ADVENTURE_BREAKABLE;
     private static final ModConfigSpec.BooleanValue CORPSE_DESPAWN_WHEN_EMPTY;
     private static final ModConfigSpec.IntValue FLOORS_PER_LAYER_MIN;
@@ -225,6 +226,12 @@ public final class DungeonConfigs {
                 .comment("entrance policy. Off, the building ships with its obsidian shell")
                 .comment("only, no active portal.")
                 .define("portal", true);
+        builder.pop();
+        builder.push("rooms");
+        ROOM_SERVICE_URL = builder
+                .comment("The content serving's base URL for live room fetches (empty =")
+                .comment("ahead-of-time datapack resources only).")
+                .define("serviceUrl", "");
         builder.pop();
         builder.push("adventureLock");
         ADVENTURE_BREAKABLE = builder
@@ -547,6 +554,16 @@ public final class DungeonConfigs {
     }
 
     /** Whether the tower's portal treatment applies (Piece 3). */
+    /** The content serving's base URL for live room fetches, or empty. */
+    public static String roomServiceUrl() {
+        return ROOM_SERVICE_URL.get();
+    }
+
+    /** The gametest seam for the content serving URL. */
+    public static void setRoomServiceUrl(String url) {
+        ROOM_SERVICE_URL.set(url);
+    }
+
     public static boolean towerEntrancePortal() {
         return TOWER_ENTRANCE_PORTAL.get();
     }

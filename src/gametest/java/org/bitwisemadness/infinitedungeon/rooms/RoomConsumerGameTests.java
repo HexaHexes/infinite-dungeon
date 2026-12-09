@@ -104,6 +104,48 @@ public final class RoomConsumerGameTests {
         helper.succeed();
     }
 
+    /** The service resolves the ahead-of-time room first, never the network. */
+    @GameTest(template = "empty")
+    public static void room_service_resolves_local_first(GameTestHelper helper) {
+        var room = RoomService.local(helper.getLevel(), 2, 42L);
+        helper.assertTrue(room.isPresent(), "the AOT index must serve a depth-2 room");
+        var async = RoomService.resolveAsync(helper.getLevel(), 2, 42L, "stone");
+        helper.assertTrue(async.isDone() && async.join().isPresent(),
+                "a local room must complete immediately without a live fetch");
+        helper.succeed();
+    }
+
+    /** The service fetches live when the index names no depth, and degrades without a URL. */
+    @GameTest(template = "empty")
+    public static void room_service_fetches_live_then_degrades(GameTestHelper helper) throws Exception {
+        String wasUrl = org.bitwisemadness.infinitedungeon.config.DungeonConfigs.roomServiceUrl();
+        String layout = "{\"width\":7,\"height\":5,\"depth\":7,\"blocks\":["
+                + "{\"x\":0,\"y\":0,\"z\":0,\"block\":\"minecraft:stone_bricks\"}]}";
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/rooms/generate", exchange -> {
+            byte[] body = ("{\"layout\":" + layout + "}").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            org.bitwisemadness.infinitedungeon.config.DungeonConfigs.setRoomServiceUrl(
+                    "http://127.0.0.1:" + server.getAddress().getPort());
+            var live = RoomService.resolve(helper.getLevel(), 99, 1L, "stone");
+            helper.assertTrue(live.isPresent(), "an absent depth must fetch live from the serving");
+
+            org.bitwisemadness.infinitedungeon.config.DungeonConfigs.setRoomServiceUrl("");
+            helper.assertTrue(RoomService.resolve(helper.getLevel(), 99, 1L, "stone").isEmpty(),
+                    "without a URL the service degrades to empty");
+        } finally {
+            server.stop(0);
+            org.bitwisemadness.infinitedungeon.config.DungeonConfigs.setRoomServiceUrl(wasUrl);
+        }
+        helper.succeed();
+    }
+
     /** An absent resource yields no room - the caller keeps its own shell. */
     @GameTest(template = "empty")
     public static void missing_room_resource_is_empty(GameTestHelper helper) {

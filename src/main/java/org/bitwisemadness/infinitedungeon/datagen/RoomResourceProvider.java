@@ -67,7 +67,8 @@ final class RoomResourceProvider implements DataProvider {
         }
         List<CompletableFuture<?>> writes = new ArrayList<>();
         try (Stream<Path> files = Files.walk(EXPORT_ROOT)) {
-            for (Path file : files.filter(path -> path.toString().endsWith(".json")).toList()) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".json")
+                    && !path.endsWith("catalog.json")).toList()) {
                 String relative = EXPORT_ROOT.relativize(file).toString().replace('\\', '/');
                 String id = relative.substring(0, relative.length() - ".json".length());
                 byte[] bytes = Files.readAllBytes(file);
@@ -90,10 +91,14 @@ final class RoomResourceProvider implements DataProvider {
 
     /** The fixed venue room: a stone-brick shell with a south doorway. */
     private CompletableFuture<?> writeFixed(CachedOutput cache) {
+        List<String> palette = List.of(STONE_BRICKS, DECOR);
         JsonObject root = new JsonObject();
-        root.addProperty("width", WIDTH);
-        root.addProperty("height", HEIGHT);
-        root.addProperty("depth", DEPTH);
+        root.addProperty("w", WIDTH);
+        root.addProperty("h", HEIGHT);
+        root.addProperty("d", DEPTH);
+        JsonArray paletteJson = new JsonArray();
+        palette.forEach(paletteJson::add);
+        root.add("palette", paletteJson);
         JsonArray blocks = new JsonArray();
         for (int y = 0; y < HEIGHT; y++) {
             for (int x = 0; x < WIDTH; x++) {
@@ -102,12 +107,12 @@ final class RoomResourceProvider implements DataProvider {
                     if (id == null) {
                         continue;
                     }
-                    JsonObject block = new JsonObject();
-                    block.addProperty("x", x);
-                    block.addProperty("y", y);
-                    block.addProperty("z", z);
-                    block.addProperty("block", id);
-                    blocks.add(block);
+                    JsonArray entry = new JsonArray();
+                    entry.add(x);
+                    entry.add(y);
+                    entry.add(z);
+                    entry.add(palette.indexOf(id));
+                    blocks.add(entry);
                 }
             }
         }

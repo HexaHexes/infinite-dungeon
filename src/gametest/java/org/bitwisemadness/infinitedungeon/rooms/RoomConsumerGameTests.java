@@ -66,6 +66,9 @@ public final class RoomConsumerGameTests {
         helper.assertTrue(shallow.isPresent(), "depth 2 must resolve a room");
         helper.assertTrue(shallow.equals(index.pick(2, 42L)),
                 "the same depth and seed must resolve the same room");
+        helper.assertTrue(RoomPlacement.fits(shallow.get(), 7, 20, 7),
+                "the exported room must fit the fallback hall's interior, got "
+                        + shallow.get().width() + "x" + shallow.get().depth());
         helper.assertTrue(index.pick(99, 42L).isEmpty(), "an unexported depth must resolve nothing");
         helper.succeed();
     }

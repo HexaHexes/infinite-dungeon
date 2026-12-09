@@ -21,6 +21,11 @@ public final class RoomService {
     /** The room kind the live endpoint serves. */
     private static final String ROOM_KIND = "dungeon-chamber";
 
+    /** The fallback hall's usable bounds - a live room must fit within them. */
+    private static final int VENUE_WIDTH = 7;
+    private static final int VENUE_HEIGHT = 5;
+    private static final int VENUE_DEPTH = 7;
+
     private RoomService() {
     }
 
@@ -35,7 +40,8 @@ public final class RoomService {
         if (local.isPresent()) {
             return local;
         }
-        return RoomClient.fetch(DungeonConfigs.roomServiceUrl(), ROOM_KIND, theme, depth);
+        return RoomClient.fetch(DungeonConfigs.roomServiceUrl(), ROOM_KIND, theme, depth,
+                VENUE_WIDTH, VENUE_HEIGHT, VENUE_DEPTH);
     }
 
     /**
@@ -50,6 +56,7 @@ public final class RoomService {
             return CompletableFuture.completedFuture(local);
         }
         String url = DungeonConfigs.roomServiceUrl();
-        return CompletableFuture.supplyAsync(() -> RoomClient.fetch(url, ROOM_KIND, theme, depth));
+        return CompletableFuture.supplyAsync(() -> RoomClient.fetch(url, ROOM_KIND, theme, depth,
+                VENUE_WIDTH, VENUE_HEIGHT, VENUE_DEPTH));
     }
 }

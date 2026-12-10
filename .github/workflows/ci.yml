@@ -110,7 +110,7 @@ jobs:
           fi
 
           MOD_ID=$(grep '^mod_id=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
-          JAR=$(ls build/libs/"$MOD_ID"-*.jar | head -1)
+          JAR=$(ls versions/*/build/libs/"$MOD_ID"-*.jar | head -1)
           echo "jar: $JAR"
 
           # Subset, not count equality: a repo may also hand-author data/**
@@ -134,7 +134,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: jar
-          path: build/libs/*.jar
+          path: versions/*/build/libs/*.jar
           if-no-files-found: ignore
           retention-days: 7
 

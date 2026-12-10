@@ -47,9 +47,11 @@ final class RoomResourceProvider implements DataProvider {
             ResourceLocation.fromNamespaceAndPath(InfiniteDungeon.MOD_ID, "fallback_hall");
 
     private final PackOutput.PathProvider rooms;
+    private final PackOutput.PathProvider dialogues;
 
     RoomResourceProvider(PackOutput output) {
         this.rooms = output.createPathProvider(PackOutput.Target.DATA_PACK, "rooms");
+        this.dialogues = output.createPathProvider(PackOutput.Target.DATA_PACK, "dialogue");
     }
 
     @Override
@@ -74,9 +76,10 @@ final class RoomResourceProvider implements DataProvider {
                 byte[] bytes = Files.readAllBytes(file);
                 ResourceLocation location = ResourceLocation.fromNamespaceAndPath(
                         InfiniteDungeon.MOD_ID, id);
+                PackOutput.PathProvider provider = id.contains("dialogue") ? this.dialogues : this.rooms;
                 writes.add(CompletableFuture.runAsync(() -> {
                     try {
-                        cache.writeIfNeeded(this.rooms.json(location), bytes,
+                        cache.writeIfNeeded(provider.json(location), bytes,
                                 com.google.common.hash.Hashing.sha256().hashBytes(bytes));
                     } catch (IOException e) {
                         throw new UncheckedIOException(e);

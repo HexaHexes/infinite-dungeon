@@ -27,7 +27,7 @@ on:
     branches:
       # The one-tree rule: the default branch is `main`, hosting the whole
       # multi-target tree. There are no per-loader branches to list.
-      - 'neoforge-1.21.1'
+      - 'main'
   # Retry entry for the post-merge version bump: the bump pushes with a PAT
   # whose push cascades into this workflow, so Release normally fires from the
   # bump itself - dispatch here to re-run a Release that failed (e.g. an auth

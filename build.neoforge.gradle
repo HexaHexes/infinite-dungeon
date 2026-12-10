@@ -76,7 +76,7 @@ neoForge {
             // The content bridge's ahead-of-time export: the serving's
             // ExportMain writes room-exports/, this datagen imports it. The
             // data run executes in run-data/, so pass the absolute path.
-            jvmArgument "-DroomExportsDir=" + file('room-exports').absolutePath
+            jvmArgument "-DroomExportsDir=" + rootProject.file('room-exports').absolutePath
         }
     }
 

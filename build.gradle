@@ -7,6 +7,9 @@ plugins {
     id 'checkstyle'
 }
 
+def loader = property('loader_id')
+def mc = property('minecraft_version')
+
 version = mod_version
 group = mod_group_id
 
@@ -14,7 +17,7 @@ base {
     // The loader-line jar name (agents/AGENTS.md): the jar is
     // <mod_id>-neoforge-<mc_version>-<version>.jar, and release.yml derives
     // the same line from gradle.properties for the release tag.
-    archivesName = mod_id + '-neoforge-' + minecraft_version
+    archivesName = "${property('mod_id')}-${loader}-${mc}"
 }
 
 java {
@@ -34,7 +37,7 @@ sourceSets {
             // The committed datagen output ships in the jar alongside
             // src/main/resources (never hand-authored there - see
             // .github/workflows/ci.yml's drift gate).
-            srcDir 'src/generated/resources'
+            srcDir rootProject.file('src/generated/resources')
             exclude 'src/generated/**/.cache'
         }
     }
@@ -68,8 +71,8 @@ neoForge {
             data()
             gameDirectory = project.layout.projectDirectory.dir('run-data')
             programArguments.addAll '--mod', project.mod_id, '--all',
-                    '--output', file('src/generated/resources/').getAbsolutePath(),
-                    '--existing', file('src/main/resources/').getAbsolutePath()
+                    '--output', rootProject.file('src/generated/resources/').getAbsolutePath(),
+                    '--existing', rootProject.file('src/main/resources/').getAbsolutePath()
             // The content bridge's ahead-of-time export: the serving's
             // ExportMain writes room-exports/, this datagen imports it. The
             // data run executes in run-data/, so pass the absolute path.
@@ -104,10 +107,14 @@ def generateModMetadata = tasks.register('generateModMetadata', ProcessResources
             mod_authors            : mod_authors,
             mod_description        : mod_description,
             api_version            : api_version,
+            pack_format            : pack_format,
     ]
     inputs.properties replaceProperties
     expand replaceProperties
-    from 'src/main/templates'
+    from rootProject.file("src/main/templates/${loader}")
+    from(rootProject.file('src/main/templates')) {
+        include 'pack.mcmeta'
+    }
     into layout.buildDirectory.dir('generated/sources/modMetadata')
 }
 // Feed the generated metadata in as a resource dir; passing the task provider
@@ -323,11 +330,11 @@ publishing {
 spotbugs {
     effort = com.github.spotbugs.snom.Effort.MAX
     // Shared EI_EXPOSE_REP/EI_EXPOSE_REP2 exclusions; scope rule in the file.
-    excludeFilter = file('config/spotbugs-exclude.xml')
+    excludeFilter = rootProject.file('config/spotbugs-exclude.xml')
 }
 checkstyle {
     toolVersion = '10.21.0'
-    configFile = file('config/checkstyle/checkstyle.xml')
+    configFile = rootProject.file('config/checkstyle/checkstyle.xml')
     maxWarnings = 0
 }
 

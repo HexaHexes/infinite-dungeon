@@ -186,4 +186,17 @@ public final class RoomConsumerGameTests {
                 "the decorated centre must place inside the hall");
         helper.succeed();
     }
+
+    /** The export's content catalog loads and lists the items it shipped. */
+    @GameTest(template = "empty")
+    public static void content_catalog_lists_the_exported_items(GameTestHelper helper) {
+        var catalog = org.bitwisemadness.infinitedungeon.content.ContentCatalog.load(helper.getLevel());
+        helper.assertTrue(catalog.records().size() == 4,
+                "the export's four records must load, got " + catalog.records().size());
+        helper.assertTrue(catalog.record("dungeon-chamber/stone-2-1").isPresent(),
+                "the chamber record must be catalogued");
+        helper.assertTrue(catalog.byKind("dungeon-dialogue").size() == 1,
+                "the dialogue must be catalogued by kind");
+        helper.succeed();
+    }
 }

@@ -26,15 +26,24 @@ public final class RoomLayoutParser {
         int width = required(root, "w");
         int height = required(root, "h");
         int depth = required(root, "d");
+        if (width < 1 || height < 1 || depth < 1) {
+            throw new IllegalArgumentException("room dimensions must be positive");
+        }
         JsonArray paletteJson = root.has("palette") ? root.getAsJsonArray("palette") : new JsonArray();
         List<String> palette = new ArrayList<>(paletteJson.size());
         for (JsonElement id : paletteJson) {
             palette.add(id.getAsString());
         }
+        if (palette.isEmpty()) {
+            throw new IllegalArgumentException("a room layout needs a palette");
+        }
         JsonArray blocksJson = root.has("blocks") ? root.getAsJsonArray("blocks") : new JsonArray();
         List<RoomLayout.Block> blocks = new ArrayList<>(blocksJson.size());
         for (JsonElement element : blocksJson) {
             JsonArray entry = element.getAsJsonArray();
+            if (entry.size() < 4) {
+                throw new IllegalArgumentException("a block needs [x, y, z, paletteIndex]");
+            }
             int index = entry.get(3).getAsInt();
             if (index < 0 || index >= palette.size()) {
                 throw new IllegalArgumentException("a block's palette index is out of range: " + index);

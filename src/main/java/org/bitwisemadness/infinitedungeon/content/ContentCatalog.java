@@ -25,9 +25,6 @@ public record ContentCatalog(String version, List<Record> records) {
     public record Record(String id, String kind, String version, String hash, String producer) {
     }
 
-    private static final ResourceLocation RESOURCE =
-            ResourceLocation.fromNamespaceAndPath(InfiniteDungeon.MOD_ID, "content_catalog.json");
-
     public ContentCatalog {
         records = records == null ? List.of() : List.copyOf(records);
     }
@@ -35,7 +32,8 @@ public record ContentCatalog(String version, List<Record> records) {
     /** Reads the catalog the export shipped, or an empty one when absent. */
     public static ContentCatalog load(ServerLevelAccessor level) {
         var manager = level.getLevel().getServer().getResourceManager();
-        var resource = manager.getResource(RESOURCE);
+        var resource = manager.getResource(ResourceLocation.fromNamespaceAndPath(
+                InfiniteDungeon.MOD_ID, "content_catalog.json"));
         if (resource.isEmpty()) {
             return new ContentCatalog("", List.of());
         }

@@ -199,4 +199,20 @@ public final class RoomConsumerGameTests {
                 "the dialogue must be catalogued by kind");
         helper.succeed();
     }
+
+    /** The store holds a layout and catalogs it back for the next diff. */
+    @GameTest(template = "empty")
+    public static void content_store_holds_and_catalogs_items(GameTestHelper helper) {
+        var store = org.bitwisemadness.infinitedungeon.content.ContentStore.of(helper.getLevel());
+        store.put("dungeon-chamber/stone-2",
+                new org.bitwisemadness.infinitedungeon.content.ContentStore.Entry(
+                        "dungeon-chamber", "stone", 2, "abc", "model",
+                        "{\"w\":7,\"h\":3,\"d\":7,\"palette\":[\"minecraft:stone_bricks\"],\"blocks\":[[0,0,0,0]]}"));
+        store.syncVersion("v9");
+        helper.assertTrue(store.catalog().record("dungeon-chamber/stone-2").isPresent(),
+                "the store must catalog the item it holds");
+        helper.assertTrue(store.layout("dungeon-chamber/stone-2").isPresent(),
+                "the store must return the parsed layout");
+        helper.succeed();
+    }
 }

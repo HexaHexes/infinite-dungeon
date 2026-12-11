@@ -70,7 +70,7 @@ final class RoomResourceProvider implements DataProvider {
         List<CompletableFuture<?>> writes = new ArrayList<>();
         try (Stream<Path> files = Files.walk(EXPORT_ROOT)) {
             for (Path file : files.filter(path -> path.toString().endsWith(".json")
-                    && !path.endsWith("catalog.json")).toList()) {
+                    && !path.endsWith("catalog.json") && !path.endsWith("schema.json")).toList()) {
                 String relative = EXPORT_ROOT.relativize(file).toString().replace('\\', '/');
                 String id = relative.substring(0, relative.length() - ".json".length());
                 byte[] bytes = Files.readAllBytes(file);

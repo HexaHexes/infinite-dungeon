@@ -217,6 +217,9 @@ dependencies {
     // JUnit wiring for the pure-logic suites the later waves add.
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    // Gson for the layout/parser contract tests - the mod gets it from Minecraft,
+    // which is not on the plain JUnit classpath.
+    testImplementation 'com.google.code.gson:gson:2.10.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

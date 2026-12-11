@@ -46,12 +46,17 @@ final class RoomResourceProvider implements DataProvider {
     private static final ResourceLocation FALLBACK_HALL =
             ResourceLocation.fromNamespaceAndPath(InfiniteDungeon.MOD_ID, "fallback_hall");
 
+    private static final ResourceLocation CATALOG =
+            ResourceLocation.fromNamespaceAndPath(InfiniteDungeon.MOD_ID, "content_catalog");
+
     private final PackOutput.PathProvider rooms;
     private final PackOutput.PathProvider dialogues;
+    private final PackOutput.PathProvider catalog;
 
     RoomResourceProvider(PackOutput output) {
         this.rooms = output.createPathProvider(PackOutput.Target.DATA_PACK, "rooms");
         this.dialogues = output.createPathProvider(PackOutput.Target.DATA_PACK, "dialogue");
+        this.catalog = output.createPathProvider(PackOutput.Target.DATA_PACK, "");
     }
 
     @Override
@@ -59,6 +64,7 @@ final class RoomResourceProvider implements DataProvider {
         List<CompletableFuture<?>> writes = new ArrayList<>();
         writes.add(writeFixed(cache));
         writes.addAll(importExport(cache));
+        writes.add(writeCatalog(cache));
         return CompletableFuture.allOf(writes.toArray(CompletableFuture[]::new));
     }
 
@@ -90,6 +96,27 @@ final class RoomResourceProvider implements DataProvider {
             throw new UncheckedIOException(e);
         }
         return writes;
+    }
+
+    /** Imports the export's content catalog as the data-pack artifact the game reads. */
+    private CompletableFuture<?> writeCatalog(CachedOutput cache) {
+        Path source = EXPORT_ROOT.resolve("catalog.json");
+        if (!Files.isRegularFile(source)) {
+            return CompletableFuture.completedFuture(null);
+        }
+        try {
+            byte[] bytes = Files.readAllBytes(source);
+            com.google.common.hash.HashCode sha = com.google.common.hash.Hashing.sha256().hashBytes(bytes);
+            return CompletableFuture.runAsync(() -> {
+                try {
+                    cache.writeIfNeeded(this.catalog.json(CATALOG), bytes, sha);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** The fixed venue room: a stone-brick shell with a south doorway. */

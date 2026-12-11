@@ -215,4 +215,41 @@ public final class RoomConsumerGameTests {
                 "the store must return the parsed layout");
         helper.succeed();
     }
+
+    /** The synchronizer pulls the serving's pending content into the store. */
+    @GameTest(template = "empty")
+    public static void content_sync_pulls_and_stores(GameTestHelper helper) throws Exception {
+        String layout = "{\"w\":7,\"h\":3,\"d\":7,\"palette\":[\"minecraft:stone_bricks\"],\"blocks\":[[0,0,0,0]]}";
+        String catalog = "{\"version\":\"v9\",\"records\":[{\"id\":\"dungeon-chamber/stone-2\","
+                + "\"kind\":\"dungeon-chamber\",\"version\":\"v9\",\"hash\":\"h1\",\"producer\":\"model\"}]}";
+        String content = "{\"content\":" + new com.google.gson.Gson().toJson(layout) + "}";
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/content/catalog", exchange -> respondJson(exchange, catalog));
+        server.createContext("/v1/content/generate", exchange -> respondJson(exchange, content));
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+            int pulled = org.bitwisemadness.infinitedungeon.content.ContentSynchronizer.sync(
+                    helper.getLevel(), base);
+            helper.assertTrue(pulled == 1, "the sync must pull one item, got " + pulled);
+            var store = org.bitwisemadness.infinitedungeon.content.ContentStore.of(helper.getLevel());
+            helper.assertTrue(store.layout("dungeon-chamber/stone-2").isPresent(),
+                    "the store must hold the pulled layout");
+        } finally {
+            server.stop(0);
+        }
+        helper.succeed();
+    }
+
+    private static void respondJson(com.sun.net.httpserver.HttpExchange exchange, String body) {
+        try {
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
 }

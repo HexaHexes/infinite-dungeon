@@ -241,6 +241,15 @@ public final class RoomConsumerGameTests {
         helper.succeed();
     }
 
+    /** The room index is cached across loads (the worldgen's per-cell read). */
+    @GameTest(template = "empty")
+    public static void room_index_is_cached(GameTestHelper helper) {
+        var first = RoomIndex.load(helper.getLevel());
+        var second = RoomIndex.load(helper.getLevel());
+        helper.assertTrue(first == second, "the room index must be cached between loads");
+        helper.succeed();
+    }
+
     private static void respondJson(com.sun.net.httpserver.HttpExchange exchange, String body) {
         try {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);

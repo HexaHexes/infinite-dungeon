@@ -1,45 +1,97 @@
 package org.bitwisemadness.infinitedungeon.content;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.ServerLevelAccessor;
 import org.bitwisemadness.infinitedungeon.dialogue.ContentClient;
 
 /**
  * The reconciliation driver: fetches the serving's catalog, diffs it against the
- * store, and pulls each pending item into the store under its serving hash - the
- * one call that turns the catalog exchange into content the world can read. It
- * is blocking; a caller runs it off the server and worldgen threads.
+ * store, and pulls each pending item into the store under its serving hash. The
+ * blocking {@link #sync} suits a caller already on the server thread; the
+ * responsive {@link #syncAsync} runs the catalog and per-item fetches off the
+ * server thread - the items in parallel - and applies the result on it, so a
+ * reconcile never stalls the tick or worldgen. Store access stays on the server
+ * thread either way.
  */
 public final class ContentSynchronizer {
 
     private ContentSynchronizer() {
     }
 
-    /** Reconciles the store against the serving at {@code baseUrl}; returns the items pulled. */
+    /** Reconciles on the caller's thread (the server thread); blocks on the network. */
     public static int sync(ServerLevelAccessor level, String baseUrl) {
+        ContentStore store = ContentStore.of(level);
+        Fetched fetched = fetchPending(baseUrl, store.catalog());
+        fetched.entries().forEach(store::put);
+        if (!fetched.entries().isEmpty()) {
+            store.syncVersion(fetched.version());
+        }
+        return fetched.entries().size();
+    }
+
+    /** Fetches off the server thread (in parallel), then stores on it; completes when stored. */
+    public static CompletableFuture<Integer> syncAsync(ServerLevelAccessor level, String baseUrl) {
+        MinecraftServer server = level.getLevel().getServer();
+        ContentCatalog local = ContentStore.of(level).catalog();
+        CompletableFuture<Integer> result = new CompletableFuture<>();
+        CompletableFuture.supplyAsync(() -> fetchPending(baseUrl, local)).whenComplete((fetched, error) -> {
+            if (error != null) {
+                result.completeExceptionally(error);
+                return;
+            }
+            server.execute(() -> {
+                ContentStore store = ContentStore.of(level);
+                fetched.entries().forEach(store::put);
+                if (!fetched.entries().isEmpty()) {
+                    store.syncVersion(fetched.version());
+                }
+                result.complete(fetched.entries().size());
+            });
+        });
+        return result;
+    }
+
+    private record Fetched(String version, Map<String, ContentStore.Entry> entries) {
+    }
+
+    /** The serving's pending items, fetched - each content fetch runs in parallel. */
+    private static Fetched fetchPending(String baseUrl, ContentCatalog local) {
         Optional<ContentCatalog> serving = ContentCatalogClient.fetch(baseUrl);
         if (serving.isEmpty()) {
-            return 0;
+            return new Fetched("", Map.of());
         }
-        ContentStore store = ContentStore.of(level);
-        List<ContentSync.Key> pending = ContentSync.pending(serving.get(), store.catalog());
-        int pulled = 0;
+        List<ContentSync.Key> pending = ContentSync.pending(serving.get(), local);
+        List<CompletableFuture<Map.Entry<String, ContentStore.Entry>>> fetches = new ArrayList<>(pending.size());
         for (ContentSync.Key key : pending) {
             String id = key.kind() + "/" + key.theme() + "-" + key.depth();
             Optional<ContentCatalog.Record> record = serving.get().record(id);
             if (record.isEmpty()) {
                 continue;
             }
-            Optional<String> payload = ContentClient.fetch(baseUrl, key.kind(), key.theme(), key.depth());
-            if (payload.isEmpty()) {
-                continue;
-            }
-            store.put(id, new ContentStore.Entry(key.kind(), key.theme(), key.depth(),
-                    record.get().hash(), record.get().producer(), payload.get()));
-            pulled++;
+            fetches.add(CompletableFuture.supplyAsync(() -> {
+                Optional<String> payload = ContentClient.fetch(baseUrl, key.kind(), key.theme(), key.depth());
+                return payload.map(body -> Map.entry(id, new ContentStore.Entry(
+                        key.kind(), key.theme(), key.depth(),
+                        record.get().hash(), record.get().producer(), body))).orElse(null);
+            }));
         }
-        store.syncVersion(serving.get().version());
-        return pulled;
+        Map<String, ContentStore.Entry> entries = new HashMap<>();
+        for (CompletableFuture<Map.Entry<String, ContentStore.Entry>> fetch : fetches) {
+            try {
+                Map.Entry<String, ContentStore.Entry> entry = fetch.join();
+                if (entry != null) {
+                    entries.put(entry.getKey(), entry.getValue());
+                }
+            } catch (RuntimeException ignored) {
+                // A failed item is retried on the next reconcile.
+            }
+        }
+        return new Fetched(serving.get().version(), entries);
     }
 }

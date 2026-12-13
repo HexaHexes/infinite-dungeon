@@ -7,7 +7,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.level.ServerLevelAccessor;
 
 /**
@@ -28,10 +31,32 @@ public final class DialogueIndex {
         this.byKey = byKey;
     }
 
-    /** Scans and parses the exported dialogues of a level. */
+    private static final Map<MinecraftServer, DialogueIndex> CACHE = new WeakHashMap<>();
+
+    /** The index for a level, cached until the next datapack reload. */
     public static DialogueIndex load(ServerLevelAccessor level) {
+        MinecraftServer server = level.getLevel().getServer();
+        synchronized (CACHE) {
+            DialogueIndex cached = CACHE.get(server);
+            if (cached != null) {
+                return cached;
+            }
+            DialogueIndex index = scan(server.getResourceManager());
+            CACHE.put(server, index);
+            return index;
+        }
+    }
+
+    /** Drops the cached index so the next load re-scans (the datapack reload). */
+    public static void invalidate() {
+        synchronized (CACHE) {
+            CACHE.clear();
+        }
+    }
+
+    /** Scans and parses the exported dialogues of a resource manager. */
+    private static DialogueIndex scan(ResourceManager manager) {
         Map<String, List<Dialogue>> byKey = new HashMap<>();
-        var manager = level.getLevel().getServer().getResourceManager();
         Map<net.minecraft.resources.ResourceLocation, Resource> resources = manager.listResources(ROOT,
                 id -> id.getPath().endsWith(".json"));
         for (Map.Entry<net.minecraft.resources.ResourceLocation, Resource> entry : resources.entrySet()) {

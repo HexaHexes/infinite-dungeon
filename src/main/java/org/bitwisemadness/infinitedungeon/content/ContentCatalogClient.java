@@ -32,15 +32,16 @@ public final class ContentCatalogClient {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(stripTrailingSlash(baseUrl) + "/v1/content/catalog"))
                 .header("Accept", "application/json")
+                .header("Accept-Encoding", "gzip")
                 .timeout(Duration.ofSeconds(15))
                 .GET()
                 .build();
         try {
-            HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<byte[]> response = HTTP.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() != 200) {
                 return Optional.empty();
             }
-            return Optional.of(ContentCatalog.parse(response.body()));
+            return Optional.of(ContentCatalog.parse(HttpBody.decode(response)));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Optional.empty();

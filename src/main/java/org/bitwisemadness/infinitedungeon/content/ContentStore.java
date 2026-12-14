@@ -42,7 +42,7 @@ public final class ContentStore extends SavedData {
 
     /** The record of a level's saved data. */
     public static ContentStore of(ServerLevelAccessor level) {
-        return level.getLevel().getDataStorage().computeIfAbsent(FACTORY, STORAGE_KEY);
+        return level.getLevel().getServer().overworld().getDataStorage().computeIfAbsent(FACTORY, STORAGE_KEY);
     }
 
     /** The content version the store was last synced to. */

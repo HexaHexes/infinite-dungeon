@@ -4,6 +4,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.world.level.ServerLevelAccessor;
 import org.bitwisemadness.infinitedungeon.config.DungeonConfigs;
+import org.bitwisemadness.infinitedungeon.content.ContentStore;
 
 /**
  * The game-side content service: one resolver the venues call instead of each
@@ -34,8 +35,12 @@ public final class RoomService {
         return RoomIndex.load(level).pick(depth, seed);
     }
 
-    /** The local room, or a live fetch when the index names no depth. Blocking; off-thread only. */
+    /** The reconciled store's room, else the AOT room, else a live fetch. Blocking; server thread. */
     public static Optional<RoomLayout> resolve(ServerLevelAccessor level, int depth, long seed, String theme) {
+        Optional<RoomLayout> stored = storedRoom(level, depth, theme);
+        if (stored.isPresent()) {
+            return stored;
+        }
         Optional<RoomLayout> local = local(level, depth, seed);
         if (local.isPresent()) {
             return local;
@@ -51,6 +56,10 @@ public final class RoomService {
      */
     public static CompletableFuture<Optional<RoomLayout>> resolveAsync(
             ServerLevelAccessor level, int depth, long seed, String theme) {
+        Optional<RoomLayout> stored = storedRoom(level, depth, theme);
+        if (stored.isPresent()) {
+            return CompletableFuture.completedFuture(stored);
+        }
         Optional<RoomLayout> local = local(level, depth, seed);
         if (local.isPresent()) {
             return CompletableFuture.completedFuture(local);
@@ -58,5 +67,10 @@ public final class RoomService {
         String url = DungeonConfigs.roomServiceUrl();
         return CompletableFuture.supplyAsync(() -> RoomClient.fetch(url, ROOM_KIND, theme, depth,
                 VENUE_WIDTH, VENUE_HEIGHT, VENUE_DEPTH));
+    }
+
+    /** The reconciled room the store holds for the depth and theme, if any. */
+    private static Optional<RoomLayout> storedRoom(ServerLevelAccessor level, int depth, String theme) {
+        return ContentStore.of(level).layout(ROOM_KIND + "/" + theme + "-" + depth);
     }
 }

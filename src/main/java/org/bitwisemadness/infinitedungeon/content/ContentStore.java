@@ -1,6 +1,7 @@
 package org.bitwisemadness.infinitedungeon.content;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,10 +37,18 @@ public final class ContentStore extends SavedData {
 
     private String version = "";
     private static final int MAX_ENTRIES = 1024;
+
+    /** Each entry's serialised NBT, reused across saves until the entry changes. */
+    private final Map<String, CompoundTag> tags = new HashMap<>();
+
     private final Map<String, Entry> entries = new LinkedHashMap<>(MAX_ENTRIES + 1, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Entry> eldest) {
-            return size() > MAX_ENTRIES;
+            if (size() > MAX_ENTRIES) {
+                tags.remove(eldest.getKey());
+                return true;
+            }
+            return false;
         }
     };
 
@@ -67,6 +76,7 @@ public final class ContentStore extends SavedData {
     /** Stores an item, replacing any prior copy at the same id (idempotent). */
     public void put(String id, Entry entry) {
         entries.put(id, entry);
+        tags.remove(id);
         setDirty();
     }
 
@@ -100,9 +110,11 @@ public final class ContentStore extends SavedData {
         ListTag list = tag.getList("entries", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             CompoundTag item = list.getCompound(i);
-            store.entries.put(item.getString("id"), new Entry(
+            String id = item.getString("id");
+            store.entries.put(id, new Entry(
                     item.getString("kind"), item.getString("theme"), item.getInt("depth"),
                     item.getString("hash"), item.getString("producer"), item.getString("payload")));
+            store.tags.put(id, item.copy());
         }
         return store;
     }
@@ -112,18 +124,21 @@ public final class ContentStore extends SavedData {
         tag.putString("version", version);
         ListTag list = new ListTag();
         for (Map.Entry<String, Entry> item : entries.entrySet()) {
-            Entry entry = item.getValue();
-            CompoundTag itemTag = new CompoundTag();
-            itemTag.putString("id", item.getKey());
-            itemTag.putString("kind", entry.kind());
-            itemTag.putString("theme", entry.theme());
-            itemTag.putInt("depth", entry.depth());
-            itemTag.putString("hash", entry.hash());
-            itemTag.putString("producer", entry.producer());
-            itemTag.putString("payload", entry.payload());
-            list.add(itemTag);
+            list.add(tags.computeIfAbsent(item.getKey(), id -> toTag(id, item.getValue())));
         }
         tag.put("entries", list);
         return tag;
+    }
+
+    private static CompoundTag toTag(String id, Entry entry) {
+        CompoundTag itemTag = new CompoundTag();
+        itemTag.putString("id", id);
+        itemTag.putString("kind", entry.kind());
+        itemTag.putString("theme", entry.theme());
+        itemTag.putInt("depth", entry.depth());
+        itemTag.putString("hash", entry.hash());
+        itemTag.putString("producer", entry.producer());
+        itemTag.putString("payload", entry.payload());
+        return itemTag;
     }
 }

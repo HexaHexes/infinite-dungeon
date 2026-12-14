@@ -21,6 +21,10 @@ import org.bitwisemadness.infinitedungeon.dialogue.ContentClient;
  */
 public final class ContentSynchronizer {
 
+    /** A dedicated, bounded pool for the per-item fetches - never the shared common pool. */
+    private static final java.util.concurrent.ExecutorService PARALLEL =
+            java.util.concurrent.Executors.newFixedThreadPool(8);
+
     private ContentSynchronizer() {
     }
 
@@ -79,7 +83,7 @@ public final class ContentSynchronizer {
                 return payload.map(body -> Map.entry(id, new ContentStore.Entry(
                         key.kind(), key.theme(), key.depth(),
                         record.get().hash(), record.get().producer(), body))).orElse(null);
-            }));
+            }, PARALLEL));
         }
         Map<String, ContentStore.Entry> entries = new HashMap<>();
         for (CompletableFuture<Map.Entry<String, ContentStore.Entry>> fetch : fetches) {

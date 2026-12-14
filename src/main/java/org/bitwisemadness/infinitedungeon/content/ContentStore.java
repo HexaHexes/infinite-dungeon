@@ -1,7 +1,7 @@
 package org.bitwisemadness.infinitedungeon.content;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,7 +35,13 @@ public final class ContentStore extends SavedData {
     }
 
     private String version = "";
-    private final Map<String, Entry> entries = new HashMap<>();
+    private static final int MAX_ENTRIES = 1024;
+    private final Map<String, Entry> entries = new LinkedHashMap<>(MAX_ENTRIES + 1, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Entry> eldest) {
+            return size() > MAX_ENTRIES;
+        }
+    };
 
     private ContentStore() {
     }

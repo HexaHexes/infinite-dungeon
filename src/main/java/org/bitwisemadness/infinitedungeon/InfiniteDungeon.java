@@ -164,6 +164,7 @@ public final class InfiniteDungeon {
         NeoForge.EVENT_BUS.addListener(AdoptionReloadListener::onAddReloadListeners);
         NeoForge.EVENT_BUS.addListener(ContentReloadListener::onAddReloadListeners);
         NeoForge.EVENT_BUS.addListener(ContentSyncScheduler::onTick);
+        NeoForge.EVENT_BUS.addListener(ContentSyncScheduler::onLayerEntered);
         NeoForge.EVENT_BUS.addListener(AdoptionHooks::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(AdoptionHooks::onLivingDeath);
         // Ambient spawns (plan sections 7/9, issue #40): in-dimension attempts

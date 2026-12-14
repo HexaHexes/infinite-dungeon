@@ -45,6 +45,13 @@ bosses, safe rooms, and depth-scaled loot. The suite's shared mechanics live in
   amendments edit that issue's body with the implementing wave.
 - The GameTestServer can wedge in its progress loop; cancel and rerun before
   diagnosing code (tracked in this repo's issue tracker).
+- The content indexes (`RoomIndex`, `DialogueIndex`) are cached per server and
+  cleared on `/reload` by `ContentReloadListener`; a new load path must be
+  reachable from that listener or it serves stale rooms.
+- The content store is an LRU (1024) with a per-entry NBT cache; both are
+  server-thread only (the async reconcile applies via `server.execute`), and
+  eviction drops the cached tag too. Its ETag formula is shared with the serving
+  - change both sides.
 
 ## Sanctioned exceptions
 

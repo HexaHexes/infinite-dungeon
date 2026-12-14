@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ServerLevelAccessor;
+import org.bitwisemadness.infinitedungeon.content.HttpBody;
 
 /**
  * The live room client: the real-time half of the content bridge on the game
@@ -66,15 +67,16 @@ public final class RoomClient {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(stripTrailingSlash(baseUrl) + "/v1/rooms/generate"))
                 .header("Content-Type", "application/json")
+                .header("Accept-Encoding", "gzip")
                 .timeout(Duration.ofSeconds(30))
                 .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body)))
                 .build();
         try {
-            HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<byte[]> response = HTTP.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() != 200) {
                 return Optional.empty();
             }
-            JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+            JsonObject root = JsonParser.parseString(HttpBody.decode(response)).getAsJsonObject();
             JsonElement layout = root.get("layout");
             if (layout == null || !layout.isJsonObject()) {
                 return Optional.empty();

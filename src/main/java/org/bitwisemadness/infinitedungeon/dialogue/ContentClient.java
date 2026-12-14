@@ -9,6 +9,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Optional;
+import org.bitwisemadness.infinitedungeon.content.HttpBody;
 
 /**
  * The live content client: fetches any content kind from the serving's
@@ -38,15 +39,16 @@ public final class ContentClient {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(stripTrailingSlash(baseUrl) + "/v1/content/generate"))
                 .header("Content-Type", "application/json")
+                .header("Accept-Encoding", "gzip")
                 .timeout(Duration.ofSeconds(30))
                 .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body)))
                 .build();
         try {
-            HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<byte[]> response = HTTP.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() != 200) {
                 return Optional.empty();
             }
-            JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+            JsonObject root = JsonParser.parseString(HttpBody.decode(response)).getAsJsonObject();
             var content = root.get("content");
             return content == null || content.isJsonNull() ? Optional.empty() : Optional.of(content.getAsString());
         } catch (java.io.IOException e) {

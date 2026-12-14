@@ -284,6 +284,22 @@ public final class RoomConsumerGameTests {
         helper.succeed();
     }
 
+    /** The store bounds its entries, so the saved data does not grow without limit. */
+    @GameTest(template = "empty")
+    public static void content_store_bounds_its_entries(GameTestHelper helper) {
+        var store = org.bitwisemadness.infinitedungeon.content.ContentStore.of(helper.getLevel());
+        for (int i = 0; i < 1100; i++) {
+            store.put("dungeon-chamber/bound-" + i,
+                    new org.bitwisemadness.infinitedungeon.content.ContentStore.Entry(
+                            "dungeon-chamber", "bound", i, "h", "algorithm",
+                            "{\"w\":7,\"h\":3,\"d\":7,\"palette\":[\"minecraft:stone_bricks\"],"
+                                    + "\"blocks\":[[0,0,0,0]]}"));
+        }
+        helper.assertTrue(store.catalog().records().size() <= 1024,
+                "the store must bound its entries, saw " + store.catalog().records().size());
+        helper.succeed();
+    }
+
     private static void respondJson(com.sun.net.httpserver.HttpExchange exchange, String body) {
         try {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);

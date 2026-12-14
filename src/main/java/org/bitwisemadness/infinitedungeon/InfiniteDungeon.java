@@ -8,6 +8,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.bitwisemadness.infinitedungeon.boss.AdoptionHooks;
 import org.bitwisemadness.infinitedungeon.boss.AdoptionReloadListener;
 import org.bitwisemadness.infinitedungeon.content.ContentReloadListener;
+import org.bitwisemadness.infinitedungeon.content.ContentSyncScheduler;
 import org.bitwisemadness.infinitedungeon.boss.BossBars;
 import org.bitwisemadness.infinitedungeon.client.PortalTint;
 import org.bitwisemadness.infinitedungeon.config.DungeonConfigs;
@@ -162,6 +163,7 @@ public final class InfiniteDungeon {
         // the layer it appeared in is notified with attribution.
         NeoForge.EVENT_BUS.addListener(AdoptionReloadListener::onAddReloadListeners);
         NeoForge.EVENT_BUS.addListener(ContentReloadListener::onAddReloadListeners);
+        NeoForge.EVENT_BUS.addListener(ContentSyncScheduler::onTick);
         NeoForge.EVENT_BUS.addListener(AdoptionHooks::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(AdoptionHooks::onLivingDeath);
         // Ambient spawns (plan sections 7/9, issue #40): in-dimension attempts

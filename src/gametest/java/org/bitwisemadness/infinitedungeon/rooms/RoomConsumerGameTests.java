@@ -272,6 +272,18 @@ public final class RoomConsumerGameTests {
                 }));
     }
 
+    /** The service reads the reconciled store before the AOT index or the network. */
+    @GameTest(template = "empty")
+    public static void room_service_reads_the_store_first(GameTestHelper helper) {
+        var store = org.bitwisemadness.infinitedungeon.content.ContentStore.of(helper.getLevel());
+        store.put("dungeon-chamber/stone-4", new org.bitwisemadness.infinitedungeon.content.ContentStore.Entry(
+                "dungeon-chamber", "stone", 4, "h4", "model",
+                "{\"w\":7,\"h\":3,\"d\":7,\"palette\":[\"minecraft:stone_bricks\"],\"blocks\":[[0,0,0,0]]}"));
+        var resolved = RoomService.resolve(helper.getLevel(), 4, 42L, "stone");
+        helper.assertTrue(resolved.isPresent(), "the store's room must be served before the AOT index");
+        helper.succeed();
+    }
+
     private static void respondJson(com.sun.net.httpserver.HttpExchange exchange, String body) {
         try {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);

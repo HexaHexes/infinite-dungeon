@@ -163,8 +163,25 @@ jobs:
           set +e
           for attempt in 1 2 3; do
             echo "=== GameTest attempt $attempt of 3 ==="
+            # The hang diagnostic: a healthy batch finishes inside ~2 minutes
+            # of attempt start, so a run still going at 4 minutes is wedged -
+            # dump every JVM's stack (the frozen server names its blocker) and
+            # stop the run instead of burning the 30-minute job timeout. One
+            # watchdog per attempt, disarmed when the attempt returns, so the
+            # next attempt's watchdog is the only one alive.
+            (
+              sleep 240
+              echo "=== WATCHDOG THREAD DUMP at 4m (the batch had not finished) ===" > thread-dump.log
+              for pid in $(pgrep java); do
+                echo "--- java pid $pid ---" >> thread-dump.log
+                jstack $pid >> thread-dump.log 2>&1
+              done
+              pkill -f runGameTestServer || true
+            ) &
+            WATCHDOG_PID=$!
             ./gradlew runGameTestServer --no-daemon 2>&1 | tee gametest.log
             echo "gradle exit code: $? (attempt $attempt)" >> gametest.log
+            kill $WATCHDOG_PID 2>/dev/null || true
             if grep -qE "All [0-9]+ required tests passed" gametest.log; then
               echo "GameTest summary found on attempt $attempt."
               break
@@ -201,7 +218,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: gametest-log
-          path: gametest.log
+          path: |
+            gametest.log
+            thread-dump.log
           if-no-files-found: ignore
           retention-days: 7
 
